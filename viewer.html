@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual · Sugardoll</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="assets/icons/icon-180.png"><link rel="icon" type="image/png" href="assets/icons/icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Sugardoll"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="theme-color" content="#13223f"><script>if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('sw.js').catch(function(){})</script>
+<style>
+body{background:#525a66;overflow-x:auto}
+.vbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;background:var(--navy);color:#fff;padding:8px 12px;min-height:56px}
+.vbar button,.vbar a{flex:none;font:600 16px var(--body);color:#fff;background:rgba(255,255,255,.12);border:0;border-radius:10px;padding:0 14px;height:42px;min-width:44px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.vbar b{flex:1;font:600 17px/1.2 var(--head);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vbar span{flex:none;font-size:15px;color:#cfd9ea;min-width:70px;text-align:center}
+#pages{padding:12px 0 40px;margin:0 auto}
+.pg{background:#fff;margin:0 auto 12px;box-shadow:0 2px 10px rgba(0,0,0,.3);position:relative}
+.pg canvas{display:block;width:100%;height:100%}
+.msg{color:#fff;text-align:center;padding:40px 20px;font-size:18px}
+@media(max-width:600px){.vbar span{display:none}}
+</style></head>
+<body>
+<div class="vbar"><button id="back" type="button">‹ Back</button><b id="vt">Manual</b><span id="pg"></span>
+<button id="zo" type="button" aria-label="Zoom out">−</button><button id="zi" type="button" aria-label="Zoom in">+</button></div>
+<div id="pages"><p class="msg">Opening the manual…</p></div>
+<script type="module">
+import * as pdfjs from "./assets/pdfjs/pdf.min.mjs";
+pdfjs.GlobalWorkerOptions.workerSrc = "./assets/pdfjs/pdf.worker.min.mjs";
+const TITLES = {"manuals/lehman-operators-manual.pdf": "Lehman operator's manual and parts identification", "manuals/ford-2700-workshop-manual.pdf": "Ford 2700 range service/workshop manual", "manuals/xantrex-truecharge2-owners-guide.pdf": "Xantrex TrueCharge2 owner's guide", "manuals/xantrex-truecharge2-remote-panel.pdf": "Xantrex TrueCharge2 remote panel owner's guide", "manuals/bluesea-5511e-dual-circuit-plus.pdf": "Blue Sea Systems 5511e Dual Circuit Plus battery switch instructions", "manuals/lowrance-hds-gen3-operator-manual.pdf": "Lowrance HDS Gen3 operator manual", "manuals/lowrance-hds-gen3-installation-manual.pdf": "Lowrance HDS Gen3 installation manual", "manuals/lowrance-hds-gen2-touch-operator-manual.pdf": "Lowrance HDS Gen2 Touch operator manual", "manuals/lowrance-hds-gen2-touch-installation-manual.pdf": "Lowrance HDS Gen2 Touch installation manual", "manuals/garmin-gpsmap-182c-owners-manual.pdf": "Garmin GPSMAP 182/182C owner's manual", "manuals/simrad-ap44-operator-manual.pdf": "Simrad AP44 operator manual", "manuals/simrad-nac2-nac3-commissioning-manual.pdf": "Simrad NAC-2/NAC-3 commissioning manual", "manuals/standard-horizon-gx1600-gx1700-features.pdf": "Standard Horizon GX1600/GX1700 feature sheet (one page; full manual is a scan)", "manuals/fusion-ms-ra205-manual.pdf": "Fusion MS-RA205 quick start and installation", "manuals/powerwinch-36-41-46-owners-manual.pdf": "Powerwinch 36/41/46 ft class anchor winch owner's manual", "manuals/dometic-8100-masterflush-manual.pdf": "Dometic SeaLand 8100 Series MasterFlush operation manual", "manuals/marine-air-passport-io-manual.pdf": "Marine Air / Dometic Passport I/O control operations manual", "manuals/marine-air-ecu-maxx-manual.pdf": "Marine Air Systems ECU-Maxx operations manual", "manuals/empava-empv-13ec09-use-and-care.pdf": "Empava EMPV-13EC09 use and care guide", "manuals/uscg-navigation-rules-handbook.pdf": "USCG Navigation Rules and Regulations Handbook", "manuals/standard-horizon-gx1600-gx1700-owners-manual.pdf": "Standard Horizon GX1600/GX1700 owner's manual (full)", "manuals/hansing-hsg-04-water-filter.pdf": "Hansing HSG-04 RV water filter instruction manual", "manuals/shakespeare-sra-40-antenna.pdf": "Shakespeare Galaxy SRA-40 instructions", "manuals/eway-cm0105-2811.pdf": "EWAY owner's manual CM0105-2811", "manuals/tv-owners-manual.pdf": "TV owner's manual"};
+const $ = id => document.getElementById(id), wrap = $("pages");
+$("back").onclick = () => { if (history.length > 1) history.back(); else location.href = "index.html"; };
+const f = new URLSearchParams(location.search).get("f") || "";
+if (!/^(manuals|scans)\/[\w.-]+\.pdf$/.test(f)) { wrap.innerHTML = '<p class="msg">No manual chosen.</p>'; throw 0; }
+$("vt").textContent = TITLES[f] || f.split("/").pop();
+document.title = $("vt").textContent + " · Sugardoll";
+const want = +((location.hash.match(/page=(\d+)/) || [])[1]) || 1;
+let doc;
+try { doc = await pdfjs.getDocument({url: f, disableRange: true, disableStream: true, isEvalSupported: false}).promise; }
+catch (e) { wrap.innerHTML = '<p class="msg">This manual is not saved on this device yet. Connect to WiFi and open it again, or use Save everything on the home page.</p>'; throw e; }
+let zoom = 1;
+const width = () => Math.min(innerWidth - 16, 980) * zoom;
+const first = (await doc.getPage(1)).getViewport({scale: 1});
+wrap.innerHTML = "";
+const holders = [];
+for (let i = 1; i <= doc.numPages; i++) {
+  const d = document.createElement("div");
+  d.className = "pg"; d.dataset.n = i; d.dataset.r = first.height / first.width;
+  wrap.append(d); holders.push(d);
+}
+const size = () => { wrap.style.width = width() + "px"; for (const h of holders) { h.style.width = width() + "px"; h.style.height = width() * h.dataset.r + "px"; } };
+size();
+const rendered = new Map();
+async function render(n) {
+  const key = width();
+  if (rendered.get(n) === key) return;
+  rendered.set(n, key);
+  const page = await doc.getPage(n), h = holders[n - 1];
+  const vp1 = page.getViewport({scale: 1});
+  h.dataset.r = vp1.height / vp1.width; h.style.height = width() * h.dataset.r + "px";
+  const scale = Math.min(width() * (devicePixelRatio || 1), 2600) / vp1.width;
+  const vp = page.getViewport({scale});
+  const cv = document.createElement("canvas"); cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
+  await page.render({canvasContext: cv.getContext("2d"), viewport: vp}).promise;
+  if (rendered.get(n) === key) h.replaceChildren(cv);
+}
+const near = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) render(+e.target.dataset.n); }, {rootMargin: "1200px 0px"});
+const seen = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) $("pg").textContent = "Page " + e.target.dataset.n + " of " + doc.numPages; }, {threshold: .5});
+for (const h of holders) { near.observe(h); seen.observe(h); }
+holders[Math.min(want, doc.numPages) - 1].scrollIntoView();
+const setZoom = z => { const at = (scrollY + innerHeight / 3) / document.body.scrollHeight; zoom = z; size(); scrollTo(0, at * document.body.scrollHeight - innerHeight / 3); for (const h of holders) { const r = h.getBoundingClientRect(); if (r.bottom > -1200 && r.top < innerHeight + 1200) render(+h.dataset.n); } };
+$("zi").onclick = () => setZoom(Math.min(zoom * 1.4, 4));
+$("zo").onclick = () => setZoom(Math.max(zoom / 1.4, 1));
+addEventListener("resize", () => setZoom(zoom));
+</script>
+</body></html>
