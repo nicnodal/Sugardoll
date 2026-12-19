@@ -1,14 +1,15 @@
 
 {
-const STOP = new Set(["a", "an", "and", "are", "as", "at", "be", "but", "by", "can", "do", "does", "doesnt", "dont", "for", "from", "how", "i", "if", "im", "in", "into", "is", "isnt", "it", "it's", "its", "me", "my", "of", "on", "or", "our", "should", "so", "that", "the", "their", "then", "there", "these", "this", "to", "was", "we", "what", "when", "where", "which", "who", "why", "will", "with", "wont", "you", "your"]), SYN = {"toilet": ["head", "macerator", "masterflush"], "head": ["toilet"], "ac": ["air", "conditioner"], "aircon": ["air", "conditioner"], "overheat": ["overheating", "temperature", "coolant"], "overheating": ["temperature", "coolant", "raw", "water"], "hot": ["overheating", "temperature"], "start": ["starting", "crank", "starter"], "crank": ["starter", "start"], "dead": ["battery", "breaker", "power"], "radio": ["vhf"], "mayday": ["distress", "dsc"], "sos": ["distress", "mayday"], "anchor": ["windlass", "winch", "rode"], "winch": ["windlass", "anchor"], "gps": ["chartplotter", "lowrance", "garmin"], "plotter": ["chartplotter", "lowrance"], "autopilot": ["ap44", "nac"], "smoke": ["smoking", "exhaust"], "leak": ["leaking", "water", "bilge"], "sinking": ["water", "bilge", "flooding", "mayday"], "fuel": ["filter", "racor", "diesel"], "power": ["rpm", "electrical"], "charger": ["xantrex", "truecharge"], "shore": ["shore", "polarity", "pedestal"], "gear": ["transmission"], "slipping": ["transmission", "clutch"], "fridge": ["refrigerator"], "stove": ["cooktop", "induction"], "cooktop": ["induction", "empava"], "generator": ["genset", "generator"], "batteries": ["battery"], "breaker": ["circuit"], "lights": ["light", "navigation", "masthead", "sternlight"], "light": ["navigation", "masthead"], "horn": ["whistle", "blast", "signal"], "blast": ["blasts", "signal"], "fog": ["restricted", "visibility"], "right": ["give", "stand"], "music": ["stereo", "fusion", "bluetooth"], "bluetooth": ["stereo", "fusion"]}, SKIP = {"anchor": ["alarm", "drag", "fog", "light", "lights", "signal"]};
+const STOP = new Set(["a", "an", "and", "are", "as", "at", "be", "but", "by", "can", "do", "does", "doesnt", "dont", "for", "from", "how", "i", "if", "im", "in", "into", "is", "isnt", "it", "it's", "its", "me", "my", "of", "on", "or", "our", "should", "so", "that", "the", "their", "then", "there", "these", "this", "to", "was", "we", "what", "when", "where", "which", "who", "why", "will", "with", "wont", "you", "your"]), SYN = {"toilet": ["head", "macerator", "masterflush"], "head": ["toilet"], "ac": ["air", "conditioner"], "aircon": ["air", "conditioner"], "overheat": ["overheating", "temperature", "coolant"], "overheating": ["temperature", "coolant", "raw", "water"], "hot": ["overheating", "temperature"], "start": ["starting", "crank", "starter"], "crank": ["starter", "start"], "dead": ["battery", "breaker", "power"], "radio": ["vhf"], "mayday": ["distress", "dsc"], "sos": ["distress", "mayday"], "anchor": ["windlass", "winch", "rode"], "winch": ["windlass", "anchor"], "gps": ["chartplotter", "lowrance", "garmin"], "plotter": ["chartplotter", "lowrance"], "autopilot": ["ap44", "nac"], "smoke": ["smoking", "exhaust"], "leak": ["leaking", "water", "bilge"], "sinking": ["water", "bilge", "flooding", "mayday"], "fuel": ["filter", "racor", "diesel"], "power": ["rpm", "electrical"], "charger": ["xantrex", "truecharge"], "shore": ["shore", "polarity", "pedestal"], "gear": ["transmission"], "slipping": ["transmission", "clutch"], "fridge": ["refrigerator"], "stove": ["cooktop", "induction"], "cooktop": ["induction", "empava"], "generator": ["genset", "generator"], "batteries": ["battery"], "breaker": ["circuit"], "lights": ["light", "navigation", "masthead", "sternlight"], "light": ["navigation", "masthead"], "horn": ["whistle", "blast", "signal"], "blast": ["blasts", "signal"], "fog": ["restricted", "visibility"], "right": ["give", "stand"], "music": ["stereo", "fusion", "bluetooth"], "bluetooth": ["stereo", "fusion"]}, SKIP = {"anchor": ["alarm", "drag", "fog", "light", "lights", "signal"]}, T = {"results": "Results", "for": "{n} for “{q}”", "none": "Nothing matched. Try other words, like the equipment name or what you see.", "emergency": "Emergency", "note": "Boat note", "photo": "Photo", "diagram": "Diagram", "manual": "Manual"}, ROOTP = "";
+const fold = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const stem = w => w.length > 4 ? w.replace(/(ing|edly|ed|es|s)$/, "") : w;
-const toks = s => (s.toLowerCase().match(/[a-z0-9]+/g) || []);
-const docs = window.SUGARDOLL_DOCS, N = docs.length, df = new Map(), lens = [];
+const toks = s => (fold(s).replace(/œ/g, "oe").match(/[a-z0-9]+/g) || []);
+const docs = window.SUGARDOLL_DOCS.concat(window.SD_MAN || []), N = docs.length, df = new Map(), lens = [];
 const fields = [["t",2.5],["s",2.0],["k",1.5],["x",1.0]];
 docs.forEach((d, i) => {
   const tf = new Map(); let len = 0;
   for (const [f, w] of fields) for (const t of toks(d[f] || "")) { const s = stem(t); tf.set(s, (tf.get(s)||0) + w); len += w; }
-  d._tf = tf; d._low = (d.x || "").toLowerCase(); lens.push(len);
+  d._tf = tf; d._low = fold(d.x || ""); d._tt = new Set(toks(d.t || "").map(stem)); lens.push(len);
   for (const s of tf.keys()) df.set(s, (df.get(s)||0) + 1);
 });
 const avg = lens.reduce((a,b)=>a+b,0) / N;
@@ -28,6 +29,7 @@ function search(q, k){
       s += idf * f * 2.2 / (f + 1.2 * (.25 + .75 * lens[i] / avg)); }
     if (!s) return;
     for (const p of pairs) if (d._low.includes(p)) s *= 1.25;
+    const ws = words.map(stem); if (ws.length) s *= 1 + .4 * ws.filter(w => d._tt.has(w)).length / ws.length;   // query words in the title
     s *= d.kind === "kb" ? 1.15 : d.kind === "figure" ? .9 : 1;
     if (d.u === "critical") s *= 1.1;
     scored.push([s, d]);
@@ -43,28 +45,31 @@ function search(q, k){
 }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function snippet(text, words){
-  let i = -1; for (const w of words) { i = text.toLowerCase().indexOf(w); if (i >= 0) break; }
+  const ft = fold(text); let i = -1; for (const w of words) { i = ft.indexOf(w); if (i >= 0) break; }
   const start = Math.max(0, i - 70), sn = (start ? "…" : "") + text.slice(start, start + 230) + (text.length > start + 230 ? "…" : "");
-  let h = esc(sn);
-  for (const w of words) if (w.length > 2) h = h.replace(new RegExp("(" + w.replace(/[^a-z0-9]/g,"") + ")", "ig"), "<mark>$1</mark>");
-  return h;
+  const f = fold(sn), on = new Array(sn.length).fill(false);
+  for (const w of words) if (w.length > 2) { let j = 0; while ((j = f.indexOf(w, j)) >= 0) { for (let k = j; k < j + w.length; k++) on[k] = true; j += w.length; } }
+  let h = "", m = false;
+  for (let k = 0; k < sn.length; k++) { if (on[k] !== m) { h += m ? "</mark>" : "<mark>"; m = on[k]; } h += esc(sn[k]); }
+  return h + (m ? "</mark>" : "");
 }
 function tag(d){
-  if (d.kind === "kb") return d.u === "critical" ? '<span class="tag sos">Emergency</span>' : '<span class="tag note">Boat note</span>';
-  if (d.kind === "figure") return '<span class="tag pic">' + (d.s === "photo" ? "Photo" : "Diagram") + "</span>";
-  return '<span class="tag manual">Manual · ' + esc(d.w) + "</span>";
+  if (d.kind === "kb") return d.u === "critical" ? '<span class="tag sos">' + T.emergency + '</span>' : '<span class="tag note">' + T.note + '</span>';
+  if (d.kind === "figure") return '<span class="tag pic">' + (d.s === "photo" ? T.photo : T.diagram) + "</span>";
+  return '<span class="tag manual">' + T.manual + ' · ' + esc(d.w) + "</span>";
 }
+const href = d => d.kind === "kb" || d.kind === "figure" ? d.url : ROOTP + d.url;
 const input = document.getElementById("q"), out = document.getElementById("results"), home = document.getElementById("home");
 function run(){
   const q = input.value.trim();
   if (!q) { out.innerHTML = ""; home.hidden = false; history.replaceState(null, "", location.pathname); return; }
   home.hidden = true; history.replaceState(null, "", "#q=" + encodeURIComponent(q));
   const r = search(q, 16);
-  let h = '<div class="rhead"><h2>Results</h2><span>' + r.hits.length + " for “" + esc(q) + "”</span></div>";
-  if (!r.hits.length) h += '<p class="none">Nothing matched. Try other words, like the equipment name or what you see.</p>';
-  h += r.hits.map(d => '<a class="hit" href="' + d.url + '"><div>' + tag(d) + '<span class="t">' + esc(d.t) + "</span>" +
-    (d.kind === "kb" && d.s !== "Summary" ? '<div class="w">' + esc(d.s) + "</div>" : "") +
-    "<p>" + snippet(d.x, r.words) + "</p></div>" + (d.img ? '<img loading="lazy" src="' + d.img + '" alt="">' : "") + "</a>").join("");
+  let h = '<div class="rhead"><h2>' + T.results + '</h2><span>' + T.for.replace("{n}", r.hits.length).replace("{q}", esc(q)) + "</span></div>";
+  if (!r.hits.length) h += '<p class="none">' + T.none + '</p>';
+  h += r.hits.map(d => '<a class="hit" href="' + href(d) + '"><div>' + tag(d) + '<span class="t">' + esc(d.t) + "</span>" +
+    (d.kind === "kb" && d.s !== "Summary" && d.s !== "Résumé" ? '<div class="w">' + esc(d.s) + "</div>" : "") +
+    "<p>" + snippet(d.x, r.words) + "</p></div>" + (d.img ? '<img loading="lazy" src="' + ROOTP + d.img + '" alt="">' : "") + "</a>").join("");
   out.innerHTML = h;
 }
 let timer; input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(run, 140); });

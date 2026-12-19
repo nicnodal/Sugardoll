@@ -19,21 +19,23 @@ body{background:#525a66;overflow-x:auto}
 <body>
 <div class="vbar"><button id="back" type="button">‹ Back</button><b id="vt">Manual</b><span id="pg"></span>
 <button id="zo" type="button" aria-label="Zoom out">−</button><button id="zi" type="button" aria-label="Zoom in">+</button></div>
-<div id="pages"><p class="msg">Opening the manual…</p></div>
+<div id="pages"><p class="msg" id="opening">Opening the manual…</p></div>
 <script type="module">
 import * as pdfjs from "./assets/pdfjs/pdf.min.mjs";
 pdfjs.GlobalWorkerOptions.workerSrc = "./assets/pdfjs/pdf.worker.min.mjs";
 const TITLES = {"manuals/sabre-lehman-4d254-operators-manual.pdf": "Sabre Lehman operator's manual and parts (4D242, 4D254, 6D363, 6D380)", "manuals/ford-2700-workshop-manual.pdf": "Ford 2700 range service/workshop manual", "manuals/ford-2710-operators-instruction-book.pdf": "Ford 2710 range operator's instruction book and owner's parts list (1975)", "manuals/xantrex-truecharge2-owners-guide.pdf": "Xantrex TrueCharge2 owner's guide", "manuals/xantrex-truecharge2-remote-panel.pdf": "Xantrex TrueCharge2 remote panel owner's guide", "manuals/bluesea-5511e-dual-circuit-plus.pdf": "Blue Sea Systems 5511e Dual Circuit Plus battery switch instructions", "manuals/lowrance-hds-gen3-operator-manual.pdf": "Lowrance HDS Gen3 operator manual", "manuals/lowrance-hds-gen3-installation-manual.pdf": "Lowrance HDS Gen3 installation manual", "manuals/lowrance-hds-gen2-touch-operator-manual.pdf": "Lowrance HDS Gen2 Touch operator manual", "manuals/lowrance-hds-gen2-touch-installation-manual.pdf": "Lowrance HDS Gen2 Touch installation manual", "manuals/garmin-gpsmap-182c-owners-manual.pdf": "Garmin GPSMAP 182/182C owner's manual", "manuals/simrad-ap44-operator-manual.pdf": "Simrad AP44 operator manual", "manuals/simrad-nac2-nac3-commissioning-manual.pdf": "Simrad NAC-2/NAC-3 commissioning manual", "manuals/standard-horizon-gx1600-gx1700-features.pdf": "Standard Horizon GX1600/GX1700 feature sheet (one page; full manual is a scan)", "manuals/fusion-ms-ra205-manual.pdf": "Fusion MS-RA205 quick start and installation", "manuals/powerwinch-36-41-46-owners-manual.pdf": "Powerwinch 36/41/46 ft class anchor winch owner's manual", "manuals/dometic-8100-masterflush-manual.pdf": "Dometic SeaLand 8100 Series MasterFlush operation manual", "manuals/marine-air-passport-io-manual.pdf": "Marine Air / Dometic Passport I/O control operations manual", "manuals/marine-air-ecu-maxx-manual.pdf": "Marine Air Systems ECU-Maxx operations manual", "manuals/empava-empv-13ec09-use-and-care.pdf": "Empava EMPV-13EC09 use and care guide", "manuals/uscg-navigation-rules-handbook.pdf": "USCG Navigation Rules and Regulations Handbook", "manuals/standard-horizon-gx1600-gx1700-owners-manual.pdf": "Standard Horizon GX1600/GX1700 owner's manual (full)", "manuals/hansing-hsg-04-water-filter.pdf": "Hansing HSG-04 RV water filter instruction manual", "manuals/shakespeare-sra-40-antenna.pdf": "Shakespeare Galaxy SRA-40 instructions", "manuals/eway-cm0105-2811.pdf": "EWAY owner's manual CM0105-2811", "manuals/tv-owners-manual.pdf": "TV owner's manual"};
+const FR = (() => { try { return localStorage.sdlang === "fr"; } catch (e) { return false; } })();
 const $ = id => document.getElementById(id), wrap = $("pages");
-$("back").onclick = () => { if (history.length > 1) history.back(); else location.href = "index.html"; };
+if (FR) { $("opening").textContent = "Ouverture du manuel…"; document.documentElement.lang = "fr"; $("back").textContent = "‹ Retour"; $("zo").ariaLabel = "Dézoomer"; $("zi").ariaLabel = "Zoomer"; }
+$("back").onclick = () => { if (history.length > 1) history.back(); else location.href = FR ? "fr/index.html" : "index.html"; };
 const f = new URLSearchParams(location.search).get("f") || "";
-if (!/^(manuals|scans)\/[\w.-]+\.pdf$/.test(f)) { wrap.innerHTML = '<p class="msg">No manual chosen.</p>'; throw 0; }
+if (!/^(manuals|scans)\/[\w.-]+\.pdf$/.test(f)) { wrap.innerHTML = '<p class="msg">' + (FR ? "Aucun manuel choisi." : "No manual chosen.") + '</p>'; throw 0; }
 $("vt").textContent = TITLES[f] || f.split("/").pop();
 document.title = $("vt").textContent + " · Sugardoll";
 const want = +((location.hash.match(/page=(\d+)/) || [])[1]) || 1;
 let doc;
 try { doc = await pdfjs.getDocument({url: f, disableRange: true, disableStream: true, isEvalSupported: false}).promise; }
-catch (e) { wrap.innerHTML = '<p class="msg">This manual is not saved on this device yet. Connect to WiFi and open it again, or use Save everything on the home page.</p>'; throw e; }
+catch (e) { wrap.innerHTML = '<p class="msg">' + (FR ? "Ce manuel n'est pas encore enregistré sur cet appareil. Connectez-vous au Wi-Fi et rouvrez-le, ou utilisez Tout enregistrer sur la page d'accueil." : "This manual is not saved on this device yet. Connect to WiFi and open it again, or use Save everything on the home page.") + '</p>'; throw e; }
 let zoom = 1;
 const width = () => Math.min(innerWidth - 16, 980) * zoom;
 const first = (await doc.getPage(1)).getViewport({scale: 1});
@@ -61,7 +63,7 @@ async function render(n) {
   if (rendered.get(n) === key) h.replaceChildren(cv);
 }
 const near = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) render(+e.target.dataset.n); }, {rootMargin: "1200px 0px"});
-const seen = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) $("pg").textContent = "Page " + e.target.dataset.n + " of " + doc.numPages; }, {threshold: .5});
+const seen = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) $("pg").textContent = "Page " + e.target.dataset.n + (FR ? " sur " : " of ") + doc.numPages; }, {threshold: .5});
 for (const h of holders) { near.observe(h); seen.observe(h); }
 holders[Math.min(want, doc.numPages) - 1].scrollIntoView();
 const setZoom = z => { const at = (scrollY + innerHeight / 3) / document.body.scrollHeight; zoom = z; size(); scrollTo(0, at * document.body.scrollHeight - innerHeight / 3); for (const h of holders) { const r = h.getBoundingClientRect(); if (r.bottom > -1200 && r.top < innerHeight + 1200) render(+h.dataset.n); } };
